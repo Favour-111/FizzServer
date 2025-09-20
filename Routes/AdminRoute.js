@@ -10,6 +10,7 @@ const mongoose = require("mongoose");
 const OrderModel = require("../Model/OrderModel");
 const Location = require("../Model/Location");
 const Notification = require("../Model/Notification");
+const ReferralModel = require("../Model/ReferralModel");
 //applying multer
 //creating product
 route.post("/products", upload1.single("image"), async (req, res) => {
@@ -707,5 +708,122 @@ route.post("/send", async (req, res) => {
     res.status(500).json({ success: false, error: "Server error" });
   }
 });
+route.post("/referrals", async (req, res) => {
+  try {
+    const {
+      FullName,
+      email,
+      phoneNumber,
+      ReferralCode,
+      Percentage,
+      Show,
+      Profit,
+      Total,
+    } = req.body;
 
+    // 🔎 Check if referral code already exists
+    const existingReferral = await ReferralModel.findOne({ ReferralCode });
+    if (existingReferral) {
+      return res.status(400).send({
+        success: false,
+        message: "Referral code already exists. Please use a unique code.",
+      });
+    }
+
+    const addNewReferral = await ReferralModel.create({
+      FullName,
+      email,
+      phoneNumber,
+      ReferralCode,
+      Percentage,
+      Show,
+      Profit,
+      Total,
+    });
+
+    res.send({
+      success: true,
+      message: "New manager added",
+      addNewReferral,
+    });
+  } catch (error) {
+    console.log(error);
+    res.status(500).send({ success: false, message: "Server error" });
+  }
+});
+route.get("/referrals", async (req, res) => {
+  try {
+    const getReferrals = await ReferralModel.find();
+    if (getReferrals) {
+      res.send({
+        success: true,
+        message: getReferrals,
+      });
+    } else {
+      res.send({
+        success: false,
+        message: "errors getting referrals",
+      });
+    }
+  } catch (error) {
+    console.log(error);
+  }
+});
+route.put("/referrals/:id", async (req, res) => {
+  const { id } = req.params;
+  try {
+    const updatedReferral = await ReferralModel.findByIdAndUpdate(
+      id,
+      { $set: req.body }, // ✅ apply updates from request body
+      { new: true, runValidators: true } // ✅ return updated doc & enforce schema rules
+    );
+
+    if (updatedReferral) {
+      res.send({
+        success: true,
+        message: "Referral updated successfully",
+        updatedReferral,
+      });
+    } else {
+      res.status(404).send({
+        success: false,
+        message: "Referral not found",
+      });
+    }
+  } catch (error) {
+    console.error(error);
+
+    // Handle duplicate ReferralCode case
+    if (error.code === 11000 && error.keyPattern?.ReferralCode) {
+      return res.status(400).send({
+        success: false,
+        message: "Referral code already exists. Use a unique code.",
+      });
+    }
+
+    res.status(500).send({
+      success: false,
+      message: "Server error while updating referral",
+    });
+  }
+});
+route.get("/referrals/:id", async (req, res) => {
+  const { id } = req.params;
+  try {
+    const getSingleManager = await ReferralModel.findById(id);
+    if (getSingleManager) {
+      res.send({
+        success: true,
+        message: getSingleManager,
+      });
+    } else {
+      res.send({
+        success: false,
+        message: "error getting Manager",
+      });
+    }
+  } catch (error) {
+    console.log(error);
+  }
+});
 module.exports = route;

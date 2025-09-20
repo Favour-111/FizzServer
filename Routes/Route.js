@@ -16,6 +16,7 @@ const stripe = require("stripe")(process.env.STRIPE_SECRET);
 const dotenv = require("dotenv");
 const Notification = require("../Model/Notification");
 const twilio = require("twilio");
+const CommentModel = require("../Model/CommentModel");
 const client = twilio(process.env.TWILIO_SID, process.env.TWILIO_AUTH_TOKEN);
 dotenv.config();
 UserRoutes.get("/", async (req, res) => {
@@ -738,6 +739,7 @@ UserRoutes.post("/addOrder", async (req, res) => {
       email,
       OrderPrice,
       PaymentStatus,
+      referral,
       paymentReference,
       DeliveryFee,
       Paid,
@@ -764,6 +766,7 @@ UserRoutes.post("/addOrder", async (req, res) => {
       PaymentStatus,
       paymentReference,
       phoneNumber,
+      referral,
       SecondNumber,
       DeliveryFee,
       orderStatus,
@@ -792,9 +795,7 @@ UserRoutes.post("/addOrder", async (req, res) => {
     const message = await client.messages.create({
       from: process.env.TWILIO_WHATSAPP_FROM, // Twilio WhatsApp sandbox number
       to: process.env.TWILIO_WHATSAPP_TO, // ✅ Your target WhatsApp number
-      body: `🛒 New Order Received!\n\nCustomer: ${name}\nPhone: ${phoneNumber}\nRegion: ${Region}\n\nItems:\n${orderSummary}\n\nTotal: ₦${
-        OrderPrice + DeliveryFee
-      }`,
+      body: `🛒 New Order Received!\n\nCustomer: ${name}\nPhone: ${phoneNumber}\nRegion: ${Region}\n\nItems:\n${orderSummary}`,
     });
     console.log("WhatsApp sent:", message.sid);
     const newNotification = new Notification({
@@ -1069,6 +1070,132 @@ UserRoutes.delete("/notifications/:notificationId", async (req, res) => {
   } catch (error) {
     console.error("Error deleting notification:", error);
     res.status(500).json({ success: false, error: "Server error" });
+  }
+});
+UserRoutes.post("/addComment", async (req, res) => {
+  try {
+    const { product_id, name, content } = req.body;
+
+    if (!product_id || !name || !content) {
+      return res.status(400).json({ error: "All fields are required" });
+    }
+
+    const newComment = new CommentModel({ product_id, name, content });
+    await newComment.save();
+    global.io.emit("comment-added", newComment);
+    res.status(201).json(newComment);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+UserRoutes.get("/comments", async (req, res) => {
+  try {
+    const response = await CommentModel.find();
+    if (response) {
+      res.json({
+        success: true,
+        message: response,
+      });
+    }
+  } catch (error) {
+    res.send({
+      success: false,
+      message: error,
+    });
+  }
+});
+
+// ✅ Edit a comment
+UserRoutes.put("/:id", async (req, res) => {
+  try {
+    const { content } = req.body;
+
+    const updatedComment = await CommentModel.findByIdAndUpdate(
+      req.params.id,
+      { content },
+      { new: true, runValidators: true }
+    );
+
+    if (!updatedComment) {
+      return res.status(404).json({ error: "Comment not found" });
+    }
+
+    res.json(updatedComment);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ✅ Delete a comment
+UserRoutes.delete("/comments/:id", async (req, res) => {
+  try {
+    const deletedComment = await CommentModel.findByIdAndDelete(req.params.id);
+
+    if (!deletedComment) {
+      return res.status(404).json({ error: "Comment not found" });
+    }
+
+    res.json({ message: "Comment deleted successfully" });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ✅ Toggle Like
+UserRoutes.post("/:id/like", async (req, res) => {
+  try {
+    const { userId } = req.body;
+    if (!userId) return res.status(400).json({ error: "User ID required" });
+
+    const comment = await CommentModel.findById(req.params.id);
+    if (!comment) return res.status(404).json({ error: "Comment not found" });
+
+    // If already liked → remove like (toggle off)
+    if (comment.likedBy.includes(userId)) {
+      comment.likedBy = comment.likedBy.filter((id) => id !== userId);
+    } else {
+      // Add like → remove from unlikedBy if exists
+      comment.likedBy.push(userId);
+      comment.unlikedBy = comment.unlikedBy.filter((id) => id !== userId);
+    }
+
+    // Update counts
+    comment.likes = comment.likedBy.length;
+    comment.unlikes = comment.unlikedBy.length;
+
+    await comment.save();
+    res.json(comment);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ✅ Toggle Dislike
+UserRoutes.post("/:id/unlike", async (req, res) => {
+  try {
+    const { userId } = req.body;
+    if (!userId) return res.status(400).json({ error: "User ID required" });
+
+    const comment = await CommentModel.findById(req.params.id);
+    if (!comment) return res.status(404).json({ error: "Comment not found" });
+
+    // If already unliked → remove unlike (toggle off)
+    if (comment.unlikedBy.includes(userId)) {
+      comment.unlikedBy = comment.unlikedBy.filter((id) => id !== userId);
+    } else {
+      // Add unlike → remove from likedBy if exists
+      comment.unlikedBy.push(userId);
+      comment.likedBy = comment.likedBy.filter((id) => id !== userId);
+    }
+
+    // Update counts
+    comment.likes = comment.likedBy.length;
+    comment.unlikes = comment.unlikedBy.length;
+
+    await comment.save();
+    res.json(comment);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
   }
 });
 

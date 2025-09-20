@@ -10,12 +10,15 @@ const OrderSchema = new mongoose.Schema(
     email: {
       type: "string",
     },
+    referral: {
+      type: "string",
+    },
     phoneNumber: {
       type: "string",
     },
     Paid: {
       type: Boolean,
-      default:false
+      default: false,
     },
     DeliveryFee: {
       type: Number,
