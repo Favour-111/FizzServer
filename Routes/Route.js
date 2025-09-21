@@ -9,10 +9,6 @@ const nodemailer = require("nodemailer");
 const crypto = require("crypto");
 const AddressModel = require("../Model/AddressModel");
 const OrderModel = require("../Model/OrderModel");
-const { default: axios } = require("axios");
-const endpointSecret = "whsec_9KLOdyRNPx8or1znZV09J3GPWvmo78Mu";
-const stripe = require("stripe")(process.env.STRIPE_SECRET);
-// User Registration
 const dotenv = require("dotenv");
 const Notification = require("../Model/Notification");
 const twilio = require("twilio");

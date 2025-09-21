@@ -9,7 +9,9 @@ const { cloudinary } = require("../cloudinary");
 const mongoose = require("mongoose");
 const OrderModel = require("../Model/OrderModel");
 const Location = require("../Model/Location");
+const twilio = require("twilio");
 const Notification = require("../Model/Notification");
+const client = twilio(process.env.TWILIO_SID, process.env.TWILIO_AUTH_TOKEN);
 const ReferralModel = require("../Model/ReferralModel");
 //applying multer
 //creating product
@@ -501,6 +503,22 @@ route.put("/updateOrderStatus/:id", async (req, res) => {
         type: "order-cancelled",
         isRead: false,
       };
+
+      // ✅ Use Orders stored in DB instead of cartItems
+      const orderSummary = updatedOrder.Orders.map(
+        (item) =>
+          `${item.productName} (x${item.quantity}) - ₦${
+            item.price * item.quantity
+          }`
+      ).join("\n");
+
+      // ✅ Send WhatsApp message
+      const message = await client.messages.create({
+        from: process.env.TWILIO_WHATSAPP_FROM,
+        to: process.env.TWILIO_WHATSAPP_TO,
+        body: `❌ Order Cancelled!\n\nCustomer: ${updatedOrder.name}\nPhone: ${updatedOrder.phoneNumber}\nRegion: ${updatedOrder.Region}\n\nItems:\n${orderSummary}`,
+      });
+      console.log("WhatsApp cancellation sent:", message.sid);
     } else if (orderStatus === "processing") {
       notificationData = {
         userId: updatedOrder.UserID,

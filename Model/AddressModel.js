@@ -10,7 +10,7 @@ const addressSchema = new mongoose.Schema({
   FirstName: { type: String, required: true },
   LastName: { type: String, required: true },
   PhoneNumber: { type: String, required: true },
-  SparePhoneNumber: { type: String, required: true },
+  SparePhoneNumber: { type: String },
   Note: { type: String },
   street: { type: String, required: true },
   Fee: { type: Number, required: true },
